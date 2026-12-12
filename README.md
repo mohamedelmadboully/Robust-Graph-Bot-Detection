@@ -2,8 +2,6 @@
 
 What happens to a bot detector if some of the labels it learned from are wrong? That's the question I tested in my part of the project.
 
-> **Note:** these results are measured on the **validation** set (1,020 accounts). The final test results are still to come.
-
 ## The experiment
 
 Our project detects bots on Twitter using the MGTAB dataset (10,199 accounts, "followers" relationship). Phase 3 built two detectors:
@@ -88,8 +86,7 @@ The GCN also has a kind of protection: it stops training when the score on the v
 1. **Use the GCN**, as it was the better model at every noise level.
 2. **Keep a small set of carefully checked labels** for validation. It seems to help the GCN stop before learning the mistakes.
 3. **Don't judge by F1 alone.** LR's F1 barely changed, but it wrongly flagged about 31 more humans.
-4. **Check suspicious training labels before training.** This is what Phase 6 (defense) will try.
-5. **Don't ban accounts automatically.** A person should review the flagged ones.
+4. **Don't ban accounts automatically.** A person should review the flagged ones.
 
 ## How to run
 
