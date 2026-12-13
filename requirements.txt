@@ -1,0 +1,11 @@
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4,<1.10
+networkx>=3.2
+torch>=2.6
+joblib
+matplotlib>=3.8
+gdown
+jupyterlab
+tabulate

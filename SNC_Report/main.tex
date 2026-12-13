@@ -1,0 +1,378 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{graphicx,tabularx,array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Robust Graph-Based Bot Detection in Social Networks}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.2}
+\newcommand{\topic}[1]{\par\smallskip{\large\bfseries #1\par}\nopagebreak}
+\newcommand{\titleline}[1]{{\LARGE\bfseries #1\par}}
+\newcommand{\note}[1]{\par #1\par}
+\newcommand{\capline}[1]{{\small #1\par}}
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{12mm}
+{\Large\bfseries Alexandria University\par}
+\vspace{4mm}
+{\large Cybersecurity\par}
+\vspace{24mm}
+{\Large Social Network Computing\par}
+{\large Final Project\par}
+\vspace{12mm}
+{\huge\bfseries Robust Graph-Based Bot Detection\\[4pt]in Social Networks\par}
+\vspace{26mm}
+{\Large\bfseries Team Members\par}
+\vspace{6mm}
+{\large
+\renewcommand{\arraystretch}{1.55}\setlength{\tabcolsep}{16pt}
+\begin{tabular}{|l|c|}\hline
+\textbf{Name} & \textbf{Student ID}\\\hline
+Mohamed Yehia & 23010071\\\hline
+Ismail Hesham Ismail & 23011024\\\hline
+Anas Raafat & 23010008\\\hline
+Daniel Antoin & 23010058\\\hline
+Rashad Sameh & 23010013\\\hline
+Youssef Samir Vector & 23010020\\\hline
+\end{tabular}\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\titleline{Introduction and dataset}
+\topic{How reliable is a bot flag?}
+We compared logistic regression (LR) and a graph convolutional network (GCN) on 3,060 held-out Twitter accounts. We measured what happened when links changed after training and when the training labels contained errors. For both conditions, we tested whether giving less weight to questionable labels helped.
+
+\note{\textbf{Test result.} On the original graph, both detectors found 691 of 824 bots on average. The GCN flagged 513 fewer humans per run. Its F1 fell from 76.66\% to 64.80\% after 10\% link replacement. Weighting helped most when training labels were unreliable.}
+
+\topic{One network, three disjoint groups}
+The standard \href{https://github.com/GraphDetec/MGTAB}{MGTAB dataset} contains 10,199 accounts, each with 788 features. We used bot labels (0 for human, 1 for bot) and the Followers relation (type 0). Each directed edge represents a follower relationship between its stored source and target accounts. All 308,120 directed links had unit weight. The selected graph had no duplicate directed edges or self-links, and all feature values were finite.
+
+\begin{tabularx}{\linewidth}{|l|r|r|r|X|}\hline
+\textbf{Partition} & \textbf{Humans} & \textbf{Bots} & \textbf{Total} & \textbf{Purpose}\\\hline
+Training & 4,470 & 1,649 & 6,119 & Fit detectors and check labels\\\hline
+Validation & 745 & 275 & 1,020 & Choose settings and stopping epoch\\\hline
+Test & 2,236 & 824 & 3,060 & Score fixed models\\\hline
+All accounts & 7,451 & 2,748 & 10,199 & Stratified split, seed 42\\\hline
+\end{tabularx}
+
+\topic{Graph structure}
+The largest weakly connected component contained 8,398 accounts (82.34\%). Another 1,767 had no links. Directed density was 0.00296. Mean clustering on the undirected projection was 0.186. Louvain found 1,791 communities with modularity 0.561. Of these communities, 1,767 consisted of just one account.
+
+\includegraphics[width=\linewidth]{distributions_original.png}
+\capline{Figure 1. In-degree and out-degree on logarithmic axes, followed by the sizes of the 20 largest communities. Zero-degree accounts remain in the analysis.}
+
+\topic{Data integrity}
+We matched the feature matrix, selected edges, all split IDs and both available label files to the official archive. We used test labels only for evaluation. All experiments ran on local copies without contacting social media accounts.
+\newpage
+\titleline{Models and experimental design}
+\topic{What information did each detector use?}
+\textbf{Logistic regression.} We used 13 graph statistics covering degree, reciprocity, PageRank, closeness, approximate betweenness (500 pivots), clustering, neighbour degree, component and community size, and isolation. We excluded the numeric community ID. The classifier used log-transformed skewed features, standardization, balanced class weights and $C=0.1$.
+
+\textbf{Two-layer GCN.} We combined account features with a symmetrized adjacency matrix. Self-links let isolated accounts retain their own features. The hidden layer used 128 units, ReLU and dropout of 0.3. Adam used a learning rate of 0.005 and weight decay of 0.001. Training used a positive-class weight and stopped after 40 epochs without an improvement in validation F1, up to 300 epochs.
+
+Both detectors used the full graph, including links to held-out nodes. Only training accounts determined feature scaling and the supervised training loss. The decision threshold was 0.5. We selected settings by validation F1 and retained them throughout.
+
+\topic{Three conditions}
+\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}\hline
+\textbf{Condition} & \textbf{Training inputs} & \textbf{Evaluation inputs}\\\hline
+Clean & Original labels and graph & Original graph\\\hline
+Structural & Same fitted models as clean & Recomputed features and modified links at 1, 5 or 10\%\\\hline
+Label noise & Refit after flipping 5, 10 or 20\% of training labels & Original graph and unchanged test labels\\\hline
+\end{tabularx}
+
+\topic{Training-label validation}
+We partitioned the current training labels into five stratified folds. For each fold, a logistic classifier ($C=0.01$) learned from the other four folds using standardized account features. Each account received an estimated probability for its assigned label from a model that had never trained on that account.
+
+\note{\textbf{Weighting rule.} If the probability of the assigned label was below 0.20, we set the training weight to 0.25. Otherwise the weight remained 1. Both detectors received the same weights. We kept the assigned labels unchanged.}
+
+\topic{Paired comparisons}
+For each seed (42, 1, 2, 3 and 4), we matched the accounts, inputs and initialization across defense settings. The clean and three noisy fits for each detector and defense setting gave 80 trained models. Reusing the clean fits for three changed graphs brought the total to 140 evaluations.
+\newpage
+\titleline{What changed in the network?}
+For each rate we sampled links from the original directed graph with seed 42. We removed the specified fraction, rounded down, and added equally many distinct links that were absent from the original. We excluded self-links. Each graph still contained 308,120 links. Only the evaluation graph changed.
+
+\begin{center}
+\begin{tabular}{@{}cc@{}}
+\includegraphics[width=.395\linewidth]{view_original.png}&\includegraphics[width=.395\linewidth]{view_1pct.png}\\[-5pt]
+\textbf{Original network} & \textbf{1\% replaced}\\
+\includegraphics[width=.395\linewidth]{view_5pct.png}&\includegraphics[width=.395\linewidth]{view_10pct.png}\\[-5pt]
+\textbf{5\% replaced} & \textbf{10\% replaced}\\
+\end{tabular}
+\end{center}
+\capline{Figure 2. Gephi Toolkit 0.10.1 rendered the same 400 hubs and 2,000 sampled connected nodes at fixed spring-layout positions. Black points represent accounts. Thin gray lines show retained links and thicker dark lines show additions. Removed edges are absent. Metrics use the full graph.}
+
+\begin{tabularx}{\linewidth}{|l|r|r|r|>{\raggedright\arraybackslash}X|}\hline
+\textbf{Rate} & \textbf{Removed} & \textbf{Added} & \textbf{Isolated accounts} & \textbf{Largest weak component}\\\hline
+0\% & 0 & 0 & 1,767 & 8,398\\\hline
+1\% & 3,081 & 3,081 & 982 & 9,149\\\hline
+5\% & 15,406 & 15,406 & 87 & 10,107\\\hline
+10\% & 30,812 & 30,812 & 4 & 10,195\\\hline
+\end{tabularx}
+Only four accounts remained isolated at 10\%. The number of visible links fell from 90,801 to 83,460 because new endpoints can lie outside the pictured subset.
+\newpage
+\titleline{Test scores before and after defense}
+Every value below is a mean across five seeds. Precision measures how often a bot flag was correct. Recall measures how many bots the detector found. F1 combines both. We calculated F1 separately for each run before averaging. The last column gives the change in percentage points.
+
+\begingroup\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|l|X|r|r|r|r|r|r|r|}\hline
+\multicolumn{2}{|c|}{Experiment} & \multicolumn{3}{c|}{Without defense} & \multicolumn{3}{c|}{With defense} & Change\\\hline
+\textbf{Model} & \textbf{Condition} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{$\Delta$ F1}\\\hline
+LR & Clean & 46.31 & 83.86 & 59.67 & 46.35 & 84.22 & 59.80 & $+0.12$\\\hline
+LR & Edges 1\% & 46.54 & 69.30 & 55.68 & 46.47 & 69.93 & 55.83 & $+0.15$\\\hline
+LR & Edges 5\% & 49.84 & 37.01 & 42.48 & 49.87 & 38.35 & 43.36 & $+0.88$\\\hline
+LR & Edges 10\% & 50.63 & 14.56 & 22.62 & 49.54 & 15.36 & 23.45 & $+0.83$\\\hline
+LR & Labels 5\% & 46.25 & 86.99 & 60.39 & 46.51 & 85.22 & 60.18 & $-0.21$\\\hline
+LR & Labels 10\% & 45.97 & 88.42 & 60.49 & 46.35 & 86.17 & 60.28 & $-0.22$\\\hline
+LR & Labels 20\% & 45.06 & 90.10 & 60.07 & 45.68 & 88.93 & 60.35 & $+0.28$\\\hline
+GCN & Clean & 70.61 & 83.86 & 76.66 & 71.25 & 82.35 & 76.40 & $-0.26$\\\hline
+GCN & Edges 1\% & 69.81 & 79.32 & 74.24 & 69.94 & 76.63 & 73.12 & $-1.12$\\\hline
+GCN & Edges 5\% & 65.30 & 71.00 & 68.01 & 65.91 & 68.62 & 67.23 & $-0.78$\\\hline
+GCN & Edges 10\% & 64.40 & 65.41 & 64.80 & 66.80 & 62.28 & 64.45 & $-0.35$\\\hline
+GCN & Labels 5\% & 69.14 & 83.64 & 75.69 & 71.60 & 80.68 & 75.86 & $+0.16$\\\hline
+GCN & Labels 10\% & 68.69 & 81.63 & 74.57 & 70.98 & 81.46 & 75.84 & $+1.27$\\\hline
+GCN & Labels 20\% & 67.38 & 79.44 & 72.88 & 69.45 & 79.34 & 74.03 & $+1.15$\\\hline
+\end{tabularx}\par\endgroup
+\capline{Table 1. All scores in percent. Edge rates refer to replaced links. Label rates refer to flipped training labels. Both detectors used the same test accounts in every row.}
+
+\includegraphics[width=\linewidth]{f1_test.png}
+\capline{Figure 3. Test F1 across changes in structure and supervision. Bars show one sample standard deviation across training seeds. Both panels start with the clean condition.}
+
+\topic{Which model was more robust?}
+At 10\% link replacement, GCN F1 fell by 11.86 points and LR F1 by 37.05. LR recall collapsed from 83.86\% to 14.56\% as new links changed the degree and connectivity patterns it relied on. With 20\% label noise, LR F1 stayed within half a point of its clean score, but LR flagged 104 more humans per run. GCN had the higher F1 in every matched condition.
+
+\note{\textbf{Effect of weighting.} Weighting raised GCN F1 in all five runs at both 10\% and 20\% label noise. Mean GCN F1 fell slightly at all three link replacement rates.}
+\newpage
+\titleline{Who was classified incorrectly?}
+Each group of four counts represents one confusion matrix. The actual human row contains true negatives (TN) and false positives (FP). The bot row contains false negatives (FN) and true positives (TP). Counts are averages across five runs, so a fractional value is possible.
+
+\begingroup\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|l|X|r|r|r|r|r|r|r|r|}\hline
+\multicolumn{2}{|c|}{Experiment} & \multicolumn{4}{c|}{Without defense} & \multicolumn{4}{c|}{With defense}\\\hline
+\textbf{Model} & \textbf{Condition} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP}\\\hline
+LR & Clean & 1,435.0 & 801.0 & 133.0 & 691.0 & 1,432.8 & 803.2 & 130.0 & 694.0\\\hline
+LR & Edges 1\% & 1,580.0 & 656.0 & 253.0 & 571.0 & 1,572.2 & 663.8 & 247.8 & 576.2\\\hline
+LR & Edges 5\% & 1,929.0 & 307.0 & 519.0 & 305.0 & 1,918.4 & 317.6 & 508.0 & 316.0\\\hline
+LR & Edges 10\% & 2,119.0 & 117.0 & 704.0 & 120.0 & 2,107.0 & 129.0 & 697.4 & 126.6\\\hline
+LR & Labels 5\% & 1,402.8 & 833.2 & 107.2 & 716.8 & 1,428.4 & 807.6 & 121.8 & 702.2\\\hline
+LR & Labels 10\% & 1,379.8 & 856.2 & 95.4 & 728.6 & 1,414.2 & 821.8 & 114.0 & 710.0\\\hline
+LR & Labels 20\% & 1,330.6 & 905.4 & 81.6 & 742.4 & 1,364.4 & 871.6 & 91.2 & 732.8\\\hline
+GCN & Clean & 1,948.2 & 287.8 & 133.0 & 691.0 & 1,962.2 & 273.8 & 145.4 & 678.6\\\hline
+GCN & Edges 1\% & 1,953.2 & 282.8 & 170.4 & 653.6 & 1,964.6 & 271.4 & 192.6 & 631.4\\\hline
+GCN & Edges 5\% & 1,925.0 & 311.0 & 239.0 & 585.0 & 1,943.4 & 292.6 & 258.6 & 565.4\\\hline
+GCN & Edges 10\% & 1,936.8 & 299.2 & 285.0 & 539.0 & 1,980.8 & 255.2 & 310.8 & 513.2\\\hline
+GCN & Labels 5\% & 1,928.2 & 307.8 & 134.8 & 689.2 & 1,972.2 & 263.8 & 159.2 & 664.8\\\hline
+GCN & Labels 10\% & 1,929.2 & 306.8 & 151.4 & 672.6 & 1,961.4 & 274.6 & 152.8 & 671.2\\\hline
+GCN & Labels 20\% & 1,918.2 & 317.8 & 169.4 & 654.6 & 1,947.4 & 288.6 & 170.2 & 653.8\\\hline
+\end{tabularx}\par\endgroup
+\capline{Table 2. Each block covers 2,236 humans and 824 bots. The accompanying CSV contains integer counts for all 140 evaluations.}
+
+\topic{False positives on the clean network}
+The baseline LR flagged all 321 isolated humans in the test set. These accounts made up 40.1\% of its 801 false positives. The baseline GCN flagged 77.8 isolated humans on average. Account features can provide evidence when the graph contains no neighbours, although this comparison cannot identify a specific cause for each error.
+
+\topic{What changed at 20\% label noise?}
+Weighting reduced GCN false positives by 29.2 and increased missed bots by 0.8 per run. Its F1 rose from 72.88\% to 74.03\%. For LR the same rule reduced false positives by 33.8 and increased missed bots by 9.6. The F1 gain was smaller at 0.28 points.
+
+\note{\textbf{Implication for review.} A bot label cannot establish harmful intent. Legitimate automated services can resemble bots, and a human account may have few visible connections. A reviewer should consider additional evidence before acting on a flag.}
+
+\topic{Limits of this comparison}
+The models differ in their inputs as well as their architecture. We cannot attribute a performance gap solely to graph convolution. The five runs share one dataset, relation and split, with one graph realization per structural rate. Their variation does not measure uncertainty across networks.
+\newpage
+\titleline{Conclusions and reproducibility}
+\topic{What the experiment supports}
+The GCN retained the highest F1 across all seven conditions. Training-label validation improved its precision at 20\% noise from 67.38\% to 69.45\%. It also reduced the influence of 177.6 accounts per clean run, so low confidence alone is weak evidence of a wrong label. When links changed, weighting failed to recover the lost recall. A separate study would be needed to assess a defense designed for changes to the graph.
+
+\topic{How to reproduce the results}
+Use the standard \href{https://github.com/GraphDetec/MGTAB}{MGTAB release} and the accompanying project files. Recreate the private test labels with \texttt{verify\_mgtab.py} using the original archive. This checks account ordering against the supplied public split. The submission excludes individual test labels.
+
+The Phase 4 script regenerates paired graphs and features. Phase 5 provided the training-label columns for each seed. Within a seed the flipped sets are nested, with 306, 612 and 1,224 changed labels. The checker receives only the current training labels. Validation labels stay clean.
+
+Run \texttt{Phase6\_Defense.ipynb} with \texttt{FINAL = True} for the paired test comparisons. The final runs used Python 3.12, PyTorch 2.15 on CPU with a sparse CSR training matrix, scikit-learn 1.9.1 and NetworkX 3.7. At seed 42 the refitted GCN differed from the archived Phase 3 predictions on two of 3,060 test accounts. The LR predictions matched. We report the five paired refits throughout. A separate frozen-model check in \texttt{frozen\_reference.csv} gave GCN F1 of 75.15\% on the clean graph and 63.70\% at 10\% link replacement.
+
+\topic{Team contributions}
+\begin{tabularx}{\linewidth}{|l|>{\raggedright\arraybackslash}X|}\hline
+\textbf{Team member} & \textbf{Assigned work and deliverables}\\\hline
+Mohamed Yehia & Data preparation, fixed splits, label validation, integration and evaluation.\\\hline
+Ismail Hesham Ismail & Structural robustness experiments and comparison of modified graphs.\\\hline
+Anas Raafat & Shared GCN training and hyperparameter tuning with Rashad Sameh.\\\hline
+Daniel Antoin & Graph statistics, community detection, graph features and Gephi inputs.\\\hline
+Rashad Sameh & Logistic regression, GCN training and tuning, and baseline evaluation.\\\hline
+Youssef Samir Vector & Training-label noise experiments and comparisons across seeds.\\\hline
+\end{tabularx}
+
+\topic{Files accompanying the report}
+\texttt{phase6\_outputs/test/} contains the paired comparison, full runs, training diagnostics, error breakdowns and seven confusion-matrix figures. \texttt{phase4\_outputs/} contains the graph variants and fixed-position Gephi exports. The \href{https://github.com/mohamedelmadboully/Robust-Graph-Bot-Detection}{team repository} provides the original project context.
+
+% APPENDIX
+\newpage
+\titleline{Appendix A. Graph and model checks}
+\topic{Network structure}
+The original graph contained 231,829 undirected ties and 76,291 mutually linked pairs. Reciprocity was 0.4952. Mean in-degree was 30.21 and median total degree was 8. There were 3,849 strongly connected components. The largest contained 6,304 accounts. The four largest Louvain communities contained 4,334, 1,990, 1,097 and 850 accounts.
+
+\begin{center}\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|}\hline
+\textbf{Links replaced} & \textbf{Communities} & \textbf{Isolates} & \textbf{Largest WCC} & \textbf{Visible links} & \textbf{New visible}\\\hline
+0\% & 1,791 & 1,767 & 8,398 & 90,801 & 0\\\hline
+1\% & 1,049 & 982 & 9,149 & 90,041 & 181\\\hline
+5\% & 111 & 87 & 10,107 & 87,068 & 874\\\hline
+10\% & 10 & 4 & 10,195 & 83,460 & 1,722\\\hline
+\end{tabular}\endgroup\end{center}
+\capline{WCC denotes a weakly connected component. The last two columns refer only to the fixed Gephi view. Other columns describe all 10,199 nodes.}
+
+\topic{Selection on validation accounts}
+The original search compared 20 LR configurations and eight GCN configurations using the same 1,020 validation accounts. The table shows the selected seed-42 models. Precision, recall and F1 are percentages. ROC AUC and PR AUC use a zero-to-one scale.
+\begin{center}\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|r|r|r|r|}\hline
+\textbf{Model} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{ROC AUC} & \textbf{PR AUC} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP}\\\hline
+LR & 45.77 & 82.55 & 58.88 & 0.7881 & 0.4965 & 476 & 269 & 48 & 227\\\hline
+GCN & 69.42 & 82.55 & 75.42 & 0.9018 & 0.7398 & 645 & 100 & 48 & 227\\\hline
+\end{tabular}\endgroup\end{center}
+\topic{Independent check with the original GCN}
+The saved Phase 3 GCN and a seed-42 LR refit reproduced every clean test prediction in the archived file. Each detector stayed fixed across the graphs below. These are reference results for one seed, separate from the five paired refits in the main tables.
+\begin{center}\begingroup\small\setlength{\tabcolsep}{6pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|r|r|r|}\hline
+\textbf{Model} & \textbf{Links replaced} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP}\\\hline
+LR & 0\% & 46.31 & 83.86 & 59.67 & 1435 & 801 & 133 & 691\\\hline
+LR & 1\% & 46.54 & 69.30 & 55.68 & 1580 & 656 & 253 & 571\\\hline
+LR & 5\% & 49.84 & 37.01 & 42.48 & 1929 & 307 & 519 & 305\\\hline
+LR & 10\% & 50.63 & 14.56 & 22.62 & 2119 & 117 & 704 & 120\\\hline
+GCN & 0\% & 69.07 & 82.40 & 75.15 & 1932 & 304 & 145 & 679\\\hline
+GCN & 1\% & 68.27 & 77.31 & 72.51 & 1940 & 296 & 187 & 637\\\hline
+GCN & 5\% & 64.74 & 69.30 & 66.94 & 1925 & 311 & 253 & 571\\\hline
+GCN & 10\% & 65.76 & 61.77 & 63.70 & 1971 & 265 & 315 & 509\\\hline
+\end{tabular}\endgroup\end{center}
+\capline{The unchanged LR found only 120 of 824 bots at 10\% replacement. The archived GCN found 509. The difference is consistent with the GCN retaining access to account features.}
+
+\topic{Data source}
+\url{https://github.com/GraphDetec/MGTAB}. We used the standard MGTAB release and excluded stance labels. The reproducibility instructions give the file checksum and describe how to regenerate the test split.
+\newpage
+\titleline{Appendix B. Training and uncertainty}
+\topic{Validation results under label noise}
+The earlier validation experiment used five seeds and the original graph. Each row reports mean bot-class scores in percent. The final comparison in Table 1 uses the separate test accounts.
+\begin{center}\begingroup\small\setlength{\tabcolsep}{6pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|r|r|}\hline
+\textbf{Model} & \textbf{Noise} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{F1 SD} & \textbf{Accuracy} & \textbf{ROC AUC}\\\hline
+LR & 0\% & 45.77 & 82.55 & 58.88 & 0.00 & 68.92 & 0.7881\\\hline
+LR & 5\% & 44.76 & 84.15 & 58.43 & 0.15 & 67.73 & 0.7870\\\hline
+LR & 10\% & 44.06 & 84.07 & 57.81 & 0.27 & 66.92 & 0.7827\\\hline
+LR & 20\% & 44.14 & 86.25 & 58.40 & 0.47 & 66.86 & 0.7814\\\hline
+GCN & 0\% & 69.78 & 82.25 & 75.50 & 0.15 & 85.61 & 0.9045\\\hline
+GCN & 5\% & 67.49 & 83.49 & 74.63 & 0.97 & 84.69 & 0.8918\\\hline
+GCN & 10\% & 67.31 & 81.53 & 73.71 & 0.99 & 84.33 & 0.8882\\\hline
+GCN & 20\% & 65.64 & 78.33 & 71.40 & 1.12 & 83.08 & 0.8761\\\hline
+\end{tabular}\endgroup\end{center}
+\topic{How many labels received less weight?}
+We counted accounts with weight 0.25 in each run. A low assigned-label probability can also occur for an unusual, correctly labelled account. These counts measure how often the rule fired, not how many errors it corrected.
+\begin{center}\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|r|r|}\hline
+\textbf{Noise} & \textbf{Labels flipped} & \textbf{Seed 42} & \textbf{Seed 1} & \textbf{Seed 2} & \textbf{Seed 3} & \textbf{Seed 4} & \textbf{Mean}\\\hline
+0\% & 0 & 180 & 167 & 185 & 180 & 176 & 177.6\\\hline
+5\% & 306 & 286 & 312 & 300 & 284 & 285 & 293.4\\\hline
+10\% & 612 & 366 & 396 & 375 & 380 & 386 & 380.6\\\hline
+20\% & 1224 & 382 & 391 & 383 & 379 & 353 & 377.6\\\hline
+\end{tabular}\endgroup\end{center}
+\topic{Variation in test F1}
+Each cell reports the sample standard deviation in percentage points across five runs. The last two columns count seeds with higher F1 after weighting. The same changed graph was used across seeds at each link rate.
+\begin{center}\begingroup\small\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|l|r|r|r|r|r|r|}\hline
+\textbf{Condition} & \textbf{LR before} & \textbf{LR after} & \textbf{GCN before} & \textbf{GCN after} & \textbf{LR wins} & \textbf{GCN wins}\\\hline
+Clean & 0.00 & 0.04 & 1.11 & 1.02 & 5/5 & 3/5\\\hline
+Edges 1\% & 0.00 & 0.01 & 1.63 & 1.11 & 5/5 & 1/5\\\hline
+Edges 5\% & 0.00 & 0.38 & 1.28 & 0.66 & 5/5 & 2/5\\\hline
+Edges 10\% & 0.00 & 0.35 & 1.65 & 0.49 & 5/5 & 2/5\\\hline
+Labels 5\% & 0.16 & 0.16 & 0.75 & 0.72 & 1/5 & 2/5\\\hline
+Labels 10\% & 0.22 & 0.25 & 1.12 & 0.85 & 1/5 & 5/5\\\hline
+Labels 20\% & 0.41 & 0.38 & 0.64 & 0.40 & 5/5 & 5/5\\\hline
+\end{tabular}\endgroup\end{center}
+\capline{At 5\% label noise the mean GCN gain was only 0.16 points, with gains in two of five runs. At 10\% and 20\% label noise all five runs improved.}
+\newpage
+\titleline{Appendix C. Logistic regression}
+Each row pairs two evaluations on the same 3,060 accounts. P, R and F1 are percentages. FP and FN count human accounts flagged and bots missed. Each full confusion matrix follows from $\mathrm{TN}=2,236-\mathrm{FP}$ and $\mathrm{TP}=824-\mathrm{FN}$.
+\begin{center}\begingroup\footnotesize\setlength{\tabcolsep}{3.6pt}\renewcommand{\arraystretch}{1.34}
+\begin{tabular}{|l|r|r|r|r|r|r|r|r|r|r|r|}\hline
+\multicolumn{2}{|c|}{Test condition} & \multicolumn{5}{c|}{Without defense} & \multicolumn{5}{c|}{With defense}\\\hline
+Condition & Seed & P & R & F1 & FP & FN & P & R & F1 & FP & FN\\\hline
+Clean & 42 & 46.31 & 83.86 & 59.67 & 801 & 133 & 46.36 & 84.22 & 59.80 & 803 & 130\\\hline
+Clean & 1 & 46.31 & 83.86 & 59.67 & 801 & 133 & 46.42 & 84.22 & 59.85 & 801 & 130\\\hline
+Clean & 2 & 46.31 & 83.86 & 59.67 & 801 & 133 & 46.30 & 84.22 & 59.75 & 805 & 130\\\hline
+Clean & 3 & 46.31 & 83.86 & 59.67 & 801 & 133 & 46.36 & 84.22 & 59.80 & 803 & 130\\\hline
+Clean & 4 & 46.31 & 83.86 & 59.67 & 801 & 133 & 46.33 & 84.22 & 59.78 & 804 & 130\\\hline
+Edges 1\% & 42 & 46.54 & 69.30 & 55.68 & 656 & 253 & 46.42 & 70.02 & 55.83 & 666 & 247\\\hline
+Edges 1\% & 1 & 46.54 & 69.30 & 55.68 & 656 & 253 & 46.52 & 69.78 & 55.83 & 661 & 249\\\hline
+Edges 1\% & 2 & 46.54 & 69.30 & 55.68 & 656 & 253 & 46.42 & 70.02 & 55.83 & 666 & 247\\\hline
+Edges 1\% & 3 & 46.54 & 69.30 & 55.68 & 656 & 253 & 46.49 & 69.90 & 55.84 & 663 & 248\\\hline
+Edges 1\% & 4 & 46.54 & 69.30 & 55.68 & 656 & 253 & 46.49 & 69.90 & 55.84 & 663 & 248\\\hline
+Edges 5\% & 42 & 49.84 & 37.01 & 42.48 & 307 & 519 & 49.92 & 39.20 & 43.92 & 324 & 501\\\hline
+Edges 5\% & 1 & 49.84 & 37.01 & 42.48 & 307 & 519 & 49.76 & 37.99 & 43.08 & 316 & 511\\\hline
+Edges 5\% & 2 & 49.84 & 37.01 & 42.48 & 307 & 519 & 49.84 & 38.71 & 43.58 & 321 & 505\\\hline
+Edges 5\% & 3 & 49.84 & 37.01 & 42.48 & 307 & 519 & 50.00 & 37.99 & 43.17 & 313 & 511\\\hline
+Edges 5\% & 4 & 49.84 & 37.01 & 42.48 & 307 & 519 & 49.84 & 37.86 & 43.03 & 314 & 512\\\hline
+Edges 10\% & 42 & 50.63 & 14.56 & 22.62 & 117 & 704 & 48.70 & 15.90 & 23.97 & 138 & 693\\\hline
+Edges 10\% & 1 & 50.63 & 14.56 & 22.62 & 117 & 704 & 49.60 & 15.17 & 23.23 & 127 & 699\\\hline
+Edges 10\% & 2 & 50.63 & 14.56 & 22.62 & 117 & 704 & 49.42 & 15.53 & 23.64 & 131 & 696\\\hline
+Edges 10\% & 3 & 50.63 & 14.56 & 22.62 & 117 & 704 & 50.20 & 15.17 & 23.30 & 124 & 699\\\hline
+Edges 10\% & 4 & 50.63 & 14.56 & 22.62 & 117 & 704 & 49.80 & 15.05 & 23.11 & 125 & 700\\\hline
+Labels 5\% & 42 & 46.23 & 87.01 & 60.38 & 834 & 107 & 46.52 & 85.07 & 60.15 & 806 & 123\\\hline
+Labels 5\% & 1 & 46.40 & 87.50 & 60.64 & 833 & 103 & 46.40 & 85.32 & 60.11 & 812 & 121\\\hline
+Labels 5\% & 2 & 46.13 & 86.77 & 60.24 & 835 & 109 & 46.48 & 84.95 & 60.09 & 806 & 124\\\hline
+Labels 5\% & 3 & 46.32 & 86.29 & 60.28 & 824 & 113 & 46.51 & 84.83 & 60.08 & 804 & 125\\\hline
+Labels 5\% & 4 & 46.15 & 87.38 & 60.40 & 840 & 104 & 46.64 & 85.92 & 60.46 & 810 & 116\\\hline
+Labels 10\% & 42 & 45.84 & 88.35 & 60.36 & 860 & 96 & 46.06 & 85.80 & 59.94 & 828 & 117\\\hline
+Labels 10\% & 1 & 46.17 & 89.20 & 60.84 & 857 & 89 & 46.54 & 86.53 & 60.53 & 819 & 111\\\hline
+Labels 10\% & 2 & 45.83 & 87.99 & 60.27 & 857 & 99 & 46.18 & 85.92 & 60.08 & 825 & 116\\\hline
+Labels 10\% & 3 & 46.15 & 87.99 & 60.54 & 846 & 99 & 46.55 & 85.92 & 60.38 & 813 & 116\\\hline
+Labels 10\% & 4 & 45.88 & 88.59 & 60.46 & 861 & 94 & 46.42 & 86.65 & 60.46 & 824 & 110\\\hline
+Labels 20\% & 42 & 44.50 & 89.93 & 59.54 & 924 & 83 & 45.22 & 88.35 & 59.82 & 882 & 96\\\hline
+Labels 20\% & 1 & 44.57 & 90.66 & 59.76 & 929 & 77 & 45.31 & 89.68 & 60.20 & 892 & 85\\\hline
+Labels 20\% & 2 & 45.21 & 89.93 & 60.17 & 898 & 83 & 45.98 & 88.11 & 60.42 & 853 & 98\\\hline
+Labels 20\% & 3 & 45.56 & 89.68 & 60.43 & 883 & 85 & 45.84 & 88.83 & 60.47 & 865 & 92\\\hline
+Labels 20\% & 4 & 45.45 & 90.29 & 60.46 & 893 & 80 & 46.04 & 89.68 & 60.85 & 866 & 85\\\hline
+\end{tabular}\endgroup\end{center}
+\capline{For a given seed the clean fit also scores all three changed networks. Each noisy training set requires a new fit. The file \texttt{runs.csv} retains all scores at full precision.}
+\newpage
+\titleline{Appendix D. Graph convolutional network}
+Each row pairs two evaluations on the same 3,060 accounts. P, R and F1 are percentages. FP and FN count human accounts flagged and bots missed. Each full confusion matrix follows from $\mathrm{TN}=2,236-\mathrm{FP}$ and $\mathrm{TP}=824-\mathrm{FN}$.
+\begin{center}\begingroup\footnotesize\setlength{\tabcolsep}{3.6pt}\renewcommand{\arraystretch}{1.34}
+\begin{tabular}{|l|r|r|r|r|r|r|r|r|r|r|r|}\hline
+\multicolumn{2}{|c|}{Test condition} & \multicolumn{5}{c|}{Without defense} & \multicolumn{5}{c|}{With defense}\\\hline
+Condition & Seed & P & R & F1 & FP & FN & P & R & F1 & FP & FN\\\hline
+Clean & 42 & 69.18 & 82.52 & 75.26 & 303 & 144 & 70.61 & 81.92 & 75.84 & 281 & 149\\\hline
+Clean & 1 & 72.03 & 83.74 & 77.44 & 268 & 134 & 70.34 & 81.43 & 75.48 & 283 & 153\\\hline
+Clean & 2 & 71.40 & 85.44 & 77.79 & 282 & 120 & 72.31 & 84.95 & 78.12 & 268 & 124\\\hline
+Clean & 3 & 69.74 & 86.17 & 77.09 & 308 & 114 & 72.04 & 81.31 & 76.40 & 260 & 154\\\hline
+Clean & 4 & 70.71 & 81.43 & 75.69 & 278 & 153 & 70.96 & 82.16 & 76.15 & 277 & 147\\\hline
+Edges 1\% & 42 & 68.27 & 77.31 & 72.51 & 296 & 187 & 69.61 & 76.46 & 72.87 & 275 & 194\\\hline
+Edges 1\% & 1 & 71.52 & 79.85 & 75.46 & 262 & 166 & 69.38 & 75.61 & 72.36 & 275 & 201\\\hline
+Edges 1\% & 2 & 70.68 & 81.92 & 75.89 & 280 & 149 & 70.60 & 79.85 & 74.94 & 274 & 166\\\hline
+Edges 1\% & 3 & 68.73 & 82.16 & 74.85 & 308 & 147 & 70.99 & 75.73 & 73.28 & 255 & 200\\\hline
+Edges 1\% & 4 & 69.85 & 75.36 & 72.50 & 268 & 203 & 69.11 & 75.49 & 72.16 & 278 & 202\\\hline
+Edges 5\% & 42 & 64.77 & 69.17 & 66.90 & 310 & 254 & 65.52 & 69.42 & 67.41 & 301 & 252\\\hline
+Edges 5\% & 1 & 67.12 & 71.84 & 69.40 & 290 & 232 & 65.12 & 68.20 & 66.63 & 301 & 262\\\hline
+Edges 5\% & 2 & 64.79 & 72.57 & 68.46 & 325 & 226 & 66.82 & 69.17 & 67.98 & 283 & 254\\\hline
+Edges 5\% & 3 & 64.54 & 73.79 & 68.86 & 334 & 216 & 67.02 & 68.33 & 67.67 & 277 & 261\\\hline
+Edges 5\% & 4 & 65.30 & 67.60 & 66.43 & 296 & 267 & 65.04 & 67.96 & 66.47 & 301 & 264\\\hline
+Edges 10\% & 42 & 65.63 & 61.65 & 63.58 & 266 & 316 & 66.62 & 63.23 & 64.88 & 261 & 303\\\hline
+Edges 10\% & 1 & 64.99 & 67.35 & 66.15 & 299 & 269 & 67.45 & 62.38 & 64.82 & 248 & 310\\\hline
+Edges 10\% & 2 & 62.96 & 70.15 & 66.36 & 340 & 246 & 65.83 & 63.59 & 64.69 & 272 & 300\\\hline
+Edges 10\% & 3 & 62.75 & 68.08 & 65.31 & 333 & 263 & 67.20 & 60.68 & 63.78 & 244 & 324\\\hline
+Edges 10\% & 4 & 65.65 & 59.83 & 62.60 & 258 & 331 & 66.89 & 61.53 & 64.10 & 251 & 317\\\hline
+Labels 5\% & 42 & 68.84 & 84.71 & 75.95 & 316 & 126 & 71.32 & 79.98 & 75.40 & 265 & 165\\\hline
+Labels 5\% & 1 & 69.23 & 81.92 & 75.04 & 300 & 149 & 71.28 & 83.74 & 77.01 & 278 & 134\\\hline
+Labels 5\% & 2 & 68.60 & 84.83 & 75.85 & 320 & 125 & 72.10 & 79.98 & 75.83 & 255 & 165\\\hline
+Labels 5\% & 3 & 70.73 & 83.86 & 76.74 & 286 & 133 & 71.96 & 80.34 & 75.92 & 258 & 162\\\hline
+Labels 5\% & 4 & 68.30 & 82.89 & 74.89 & 317 & 141 & 71.32 & 79.37 & 75.13 & 263 & 170\\\hline
+Labels 10\% & 42 & 68.44 & 84.47 & 75.61 & 321 & 128 & 70.77 & 82.28 & 76.09 & 280 & 146\\\hline
+Labels 10\% & 1 & 68.36 & 84.71 & 75.66 & 323 & 126 & 70.62 & 83.74 & 76.62 & 287 & 134\\\hline
+Labels 10\% & 2 & 69.52 & 78.88 & 73.91 & 285 & 174 & 71.29 & 78.03 & 74.51 & 259 & 181\\\hline
+Labels 10\% & 3 & 68.64 & 81.80 & 74.64 & 308 & 150 & 72.00 & 81.43 & 76.42 & 261 & 153\\\hline
+Labels 10\% & 4 & 68.47 & 78.28 & 73.05 & 297 & 179 & 70.21 & 81.80 & 75.56 & 286 & 150\\\hline
+Labels 20\% & 42 & 67.68 & 78.52 & 72.70 & 309 & 177 & 67.91 & 81.67 & 74.16 & 318 & 151\\\hline
+Labels 20\% & 1 & 65.11 & 82.65 & 72.83 & 365 & 143 & 70.77 & 76.70 & 73.62 & 261 & 192\\\hline
+Labels 20\% & 2 & 67.52 & 76.94 & 71.92 & 305 & 190 & 67.61 & 81.55 & 73.93 & 322 & 152\\\hline
+Labels 20\% & 3 & 67.07 & 81.31 & 73.51 & 329 & 154 & 69.30 & 78.88 & 73.78 & 288 & 174\\\hline
+Labels 20\% & 4 & 69.52 & 77.79 & 73.42 & 281 & 183 & 71.65 & 77.91 & 74.65 & 254 & 182\\\hline
+\end{tabular}\endgroup\end{center}
+\capline{For a given seed the clean fit also scores all three changed networks. Each noisy training set requires a new fit. The file \texttt{runs.csv} retains all scores at full precision.}
+\end{document}

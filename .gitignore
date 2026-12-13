@@ -69,3 +69,10 @@ raw_data/
 Thumbs.db
 ehthumbs.db
 desktop.ini
+
+# Local datasets and private evaluation answers
+data/raw/
+data/processed/
+test_labels.csv
+MGTAB.zip
+_downloads/
