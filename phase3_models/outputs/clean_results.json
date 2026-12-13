@@ -1,0 +1,131 @@
+{
+  "seed": 42,
+  "note": "Test labels are hidden in MGTAB_Processed.zip; clean metrics reported on val_ids (n=1020), and test_predictions.csv is exported for Phase 6.",
+  "logistic_regression": {
+    "hyperparams": {
+      "C": 0.1,
+      "class_weight": "balanced",
+      "use_log1p": true,
+      "max_iter": 2000,
+      "seed": 42,
+      "threshold": 0.5
+    },
+    "train_metrics": {
+      "precision": 0.46696801112656466,
+      "recall": 0.8144329896907216,
+      "f1": 0.5935911602209945,
+      "accuracy": 0.6994606961921883,
+      "confusion_matrix": [
+        [
+          2937,
+          1533
+        ],
+        [
+          306,
+          1343
+        ]
+      ],
+      "tn": 2937,
+      "fp": 1533,
+      "fn": 306,
+      "tp": 1343,
+      "support_human": 4470,
+      "support_bot": 1649,
+      "roc_auc": 0.8020559541882206,
+      "pr_auc": 0.5149505429836049
+    },
+    "val_metrics": {
+      "precision": 0.4576612903225806,
+      "recall": 0.8254545454545454,
+      "f1": 0.5888456549935149,
+      "accuracy": 0.6892156862745098,
+      "confusion_matrix": [
+        [
+          476,
+          269
+        ],
+        [
+          48,
+          227
+        ]
+      ],
+      "tn": 476,
+      "fp": 269,
+      "fn": 48,
+      "tp": 227,
+      "support_human": 745,
+      "support_bot": 275,
+      "roc_auc": 0.7880854179377669,
+      "pr_auc": 0.4965428147495798
+    },
+    "test_predicted_bot_rate": 0.4875816993464052
+  },
+  "gcn": {
+    "hyperparams": {
+      "hidden_dim": 128,
+      "dropout": 0.3,
+      "lr": 0.005,
+      "weight_decay": 0.001,
+      "epochs": 300,
+      "patience": 40,
+      "use_pos_weight": true,
+      "seed": 42,
+      "threshold": 0.5
+    },
+    "best_epoch": 42,
+    "train_metrics": {
+      "precision": 0.7168949771689498,
+      "recall": 0.8568829593693147,
+      "f1": 0.7806629834254144,
+      "accuracy": 0.8702402353325707,
+      "confusion_matrix": [
+        [
+          3912,
+          558
+        ],
+        [
+          236,
+          1413
+        ]
+      ],
+      "tn": 3912,
+      "fp": 558,
+      "fn": 236,
+      "tp": 1413,
+      "support_human": 4470,
+      "support_bot": 1649,
+      "roc_auc": 0.9368831086021899,
+      "pr_auc": 0.8460103938035102
+    },
+    "val_metrics": {
+      "precision": 0.6941896024464832,
+      "recall": 0.8254545454545454,
+      "f1": 0.7541528239202658,
+      "accuracy": 0.8549019607843137,
+      "confusion_matrix": [
+        [
+          645,
+          100
+        ],
+        [
+          48,
+          227
+        ]
+      ],
+      "tn": 645,
+      "fp": 100,
+      "fn": 48,
+      "tp": 227,
+      "support_human": 745,
+      "support_bot": 275,
+      "roc_auc": 0.901823062843197,
+      "pr_auc": 0.7398086146158613
+    },
+    "test_predicted_bot_rate": 0.3212418300653595
+  },
+  "false_positives_summary": {
+    "lr_fp_count": 269,
+    "gcn_fp_count": 100,
+    "both_fp_count": 83
+  }
+}

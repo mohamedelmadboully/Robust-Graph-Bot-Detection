@@ -1,0 +1,3 @@
+model,split,precision,recall,f1,accuracy,roc_auc,pr_auc,tn,fp,fn,tp
+Logistic Regression (Graph Features),validation_clean,0.4577,0.8255,0.5888,0.6892,0.7881,0.4965,476,269,48,227
+2-Layer GCN (Node Features + Graph),validation_clean,0.6942,0.8255,0.7542,0.8549,0.9018,0.7398,645,100,48,227
